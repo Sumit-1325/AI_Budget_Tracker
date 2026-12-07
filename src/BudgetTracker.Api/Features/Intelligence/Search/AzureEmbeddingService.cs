@@ -25,7 +25,8 @@ public class AzureEmbeddingService : IAzureEmbeddingService
 
         try
         {
-            var result = await _embeddingGenerator.GenerateAsync(text);
+            var options = new EmbeddingGenerationOptions { Dimensions = 1536 };
+            var result = await _embeddingGenerator.GenerateAsync(text, options);
             return new Vector(result.Vector.ToArray());
         }
         catch (Exception ex)

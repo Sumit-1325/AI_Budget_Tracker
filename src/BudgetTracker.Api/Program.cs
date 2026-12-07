@@ -1,4 +1,6 @@
+using System.ClientModel;
 using Azure.AI.OpenAI;
+using OpenAI;
 using BudgetTracker.Api.AntiForgery;
 using BudgetTracker.Api.Auth;
 using BudgetTracker.Api.Features.Analytics;
@@ -117,24 +119,39 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Configure Azure AI
+// Configure Azure AI / OpenAI-compatible provider
 builder.Services.Configure<AzureAiConfiguration>(
     builder.Configuration.GetSection(AzureAiConfiguration.SectionName));
 
-// Register IChatClient for Azure OpenAI
+static OpenAIClient CreateOpenAiClient(AzureAiConfiguration config)
+{
+    if (string.IsNullOrWhiteSpace(config.Endpoint) || string.IsNullOrWhiteSpace(config.ApiKey))
+    {
+        throw new InvalidOperationException(
+            "AI configuration is missing. Please configure AzureAI:Endpoint and AzureAI:ApiKey.");
+    }
+
+    var endpointUri = new Uri(config.Endpoint);
+    var credential = new ApiKeyCredential(config.ApiKey);
+
+    // Use AzureOpenAIClient for Azure OpenAI endpoints; otherwise use OpenAI-compatible endpoint
+    if (endpointUri.Host.EndsWith(".openai.azure.com", StringComparison.OrdinalIgnoreCase) ||
+        endpointUri.Host.EndsWith(".cognitiveservices.azure.com", StringComparison.OrdinalIgnoreCase))
+    {
+        return new AzureOpenAIClient(endpointUri, credential);
+    }
+
+    return new OpenAIClient(credential, new OpenAIClientOptions { Endpoint = endpointUri });
+}
+
+builder.Services.AddSingleton<OpenAIClient>(sp =>
+    CreateOpenAiClient(sp.GetRequiredService<IOptions<AzureAiConfiguration>>().Value));
+
+// Register IChatClient
 builder.Services.AddSingleton<IChatClient>(sp =>
 {
     var config = sp.GetRequiredService<IOptions<AzureAiConfiguration>>().Value;
-
-    if (string.IsNullOrEmpty(config.Endpoint) || string.IsNullOrEmpty(config.ApiKey))
-    {
-        throw new InvalidOperationException(
-            "Azure AI configuration is missing. Please configure Endpoint and ApiKey in user secrets.");
-    }
-
-    return new AzureOpenAIClient(
-        new Uri(config.Endpoint),
-        new System.ClientModel.ApiKeyCredential(config.ApiKey))
+    return sp.GetRequiredService<OpenAIClient>()
         .GetChatClient(config.DeploymentName)
         .AsIChatClient();
 });
@@ -143,9 +160,7 @@ builder.Services.AddSingleton<IChatClient>(sp =>
 builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
 {
     var config = sp.GetRequiredService<IOptions<AzureAiConfiguration>>().Value;
-    return new AzureOpenAIClient(
-        new Uri(config.Endpoint),
-        new System.ClientModel.ApiKeyCredential(config.ApiKey))
+    return sp.GetRequiredService<OpenAIClient>()
         .GetEmbeddingClient(config.EmbeddingDeploymentName)
         .AsIEmbeddingGenerator();
 });
