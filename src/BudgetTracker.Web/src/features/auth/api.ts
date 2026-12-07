@@ -4,6 +4,21 @@ import type { AuthResponse, LoginCredentials, RegisterData, UserInfo } from './t
 // In-memory session state
 let currentUser: UserInfo | null = null;
 
+function extractAuthErrorMessage(error: unknown, fallback: string): string {
+  const data = (error as { response?: { data?: any } })?.response?.data;
+  if (!data) return fallback;
+  if (typeof data === 'string') return data;
+
+  if (data.errors && typeof data.errors === 'object') {
+    const messages = Object.values(data.errors)
+      .flat()
+      .filter((msg): msg is string => typeof msg === 'string');
+    if (messages.length > 0) return messages.join(' ');
+  }
+
+  return data.message || data.detail || data.title || fallback;
+}
+
 export const authApi = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
@@ -14,8 +29,8 @@ export const authApi = {
 
       currentUser = response.data;
       return { success: true };
-    } catch (error: any) {
-      return { success: false, message: error.response?.data?.message || 'Failed to login' };
+    } catch (error: unknown) {
+      return { success: false, message: extractAuthErrorMessage(error, 'Failed to login') };
     }
   },
 
@@ -23,8 +38,8 @@ export const authApi = {
     try {
       const response = await apiClient.post('/users/register', data);
       return { success: response.status === 200, message: response.data?.message };
-    } catch (error: any) {
-      return { success: false, message: error.response?.data?.message || 'Failed to register' };
+    } catch (error: unknown) {
+      return { success: false, message: extractAuthErrorMessage(error, 'Failed to register') };
     }
   },
 

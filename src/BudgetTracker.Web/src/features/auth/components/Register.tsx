@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { useAuth } from '../hooks/useAuth';
 
@@ -91,6 +91,9 @@ export default function Register() {
               />
             </div>
           </div>
+          <p className="text-xs text-gray-500">
+            Password must be at least 6 characters with uppercase, lowercase, a number, and a symbol (e.g. Pass@123).
+          </p>
 
           <div>
             <button
@@ -101,6 +104,12 @@ export default function Register() {
               {isLoading ? 'Creating account...' : 'Create account'}
             </button>
           </div>
+          <p className="text-center text-sm text-gray-600">
+            Already have an account?{' '}
+            <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
+              Sign in
+            </Link>
+          </p>
         </form>
       </div>
     </div>
