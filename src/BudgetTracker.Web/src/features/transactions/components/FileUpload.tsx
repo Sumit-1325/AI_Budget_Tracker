@@ -15,6 +15,8 @@ interface FileUploadProps {
 type Step = 'upload' | 'preview' | 'complete';
 type ImportPhase = 'uploading' | 'detecting' | 'parsing' | 'extracting' | 'enhancing' | 'complete';
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
 const isImageFile = (fileName: string): boolean => {
   const name = fileName.toLowerCase();
   return name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg');
@@ -71,8 +73,6 @@ function FileUpload({ className = '' }: FileUploadProps) {
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
 
-  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
   useEffect(() => {
     const fetchXsrfToken = async () => {
       try {
@@ -89,11 +89,13 @@ function FileUpload({ className = '' }: FileUploadProps) {
     const fileName = file.name.toLowerCase();
 
     if (!validExtensions.some(ext => fileName.endsWith(ext))) {
-      return 'Please select a CSV file or bank statement image (PNG, JPG, JPEG)';
+      return fileName.endsWith('.xlsx') || fileName.endsWith('.xls')
+        ? 'Save your Excel file as CSV UTF-8, then select the CSV.'
+        : 'Choose a CSV, PNG, JPG, or JPEG file.';
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return 'File size must be less than 10MB';
+      return 'Choose a file that is 10 MB or smaller.';
     }
     return null;
   }, []);
@@ -175,6 +177,13 @@ function FileUpload({ className = '' }: FileUploadProps) {
         }
       });
 
+      if (result.importedCount === 0) {
+        showError('No transactions added', isImage
+          ? 'Try a clearer photo showing dates, names, and amounts, or use a CSV file.'
+          : 'Check that your CSV has a Date, Description, and Amount column.');
+        return;
+      }
+
       setImportResult(result);
       setCurrentStep('preview');
 
@@ -242,7 +251,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
   return (
     <div className={`space-y-8 ${className}`}>
       {/* Step Indicator */}
-      <div className="flex items-center justify-center space-x-4">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         {/* Step 1: Upload */}
         <div className={`flex items-center space-x-2 ${
           currentStep === 'upload' ? 'text-blue-600' : 'text-green-600'
@@ -270,7 +279,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
           }`}>
             {currentStep === 'complete' ? '✓' : '2'}
           </div>
-          <span className="text-sm font-medium">Preview</span>
+          <span className="text-sm font-medium">Review</span>
         </div>
 
         <div className={`w-12 h-0.5 ${
@@ -335,9 +344,9 @@ function FileUpload({ className = '' }: FileUploadProps) {
                   </div>
                   <div>
                     <p className="text-lg font-medium text-gray-900">Upload Bank Statement</p>
-                    <p className="text-sm text-gray-500">Drag and drop or click to browse</p>
+                    <p className="text-sm text-gray-500">Choose a file or drop it here</p>
                     <p className="mt-1 text-xs text-gray-400">
-                      CSV files or bank statement images (PNG, JPG)
+                      CSV, PNG, JPG, or JPEG · Up to 10 MB
                     </p>
                   </div>
                   <button
@@ -354,13 +363,14 @@ function FileUpload({ className = '' }: FileUploadProps) {
           {/* File selected - show options */}
           {selectedFile && (
             <div className="bg-gray-50 rounded-xl p-6 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="max-w-sm">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Account Name
+                  <label htmlFor="import-account" className="block text-sm font-medium text-gray-700 mb-2">
+                    Account name
                   </label>
                   <input
                     type="text"
+                    id="import-account"
                     value={account}
                     onChange={(e) => setAccount(e.target.value)}
                     placeholder="e.g., Checking, Savings"
@@ -370,7 +380,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    AI Confidence Threshold
+                    AI How many changes to apply
                   </label>
                   <select
                     value={minConfidenceScore}
@@ -434,7 +444,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
             {/* Detection info */}
             {importResult.detectionMethod && (
               <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg mb-6">
-                <span className="text-sm text-gray-600">CSV Structure Detection</span>
+                <span className="text-sm text-gray-600">How we read your CSV</span>
                 <DetectionMethodBadge
                   method={importResult.detectionMethod}
                   confidence={importResult.detectionConfidence !== undefined ? importResult.detectionConfidence * 100 : undefined}
@@ -443,17 +453,27 @@ function FileUpload({ className = '' }: FileUploadProps) {
             )}
 
             {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-gray-900">Review AI Enhancements</h3>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-semibold text-gray-900">Review suggested changes</h3>
               <div className="flex items-center space-x-4 text-sm">
                 <span className="text-green-600">
                   {importResult.importedCount} imported
                 </span>
                 <span className="text-blue-600">
-                  {importResult.enhancements.filter(e => e.confidenceScore >= minConfidenceScore).length} will be enhanced
+                  {importResult.enhancements.filter(e => e.confidenceScore >= minConfidenceScore).length} suggested changes
                 </span>
               </div>
             </div>
+
+            <p className="mb-4 text-sm text-gray-700">Your transactions are saved. You can keep the original entries or apply the changes below.</p>
+            {importResult.failedCount > 0 && (
+              <details className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                <summary className="cursor-pointer font-medium">{importResult.failedCount} rows could not be imported</summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {importResult.errors.slice(0, 5).map((error, index) => <li key={index}>{error}</li>)}
+                </ul>
+              </details>
+            )}
 
             {/* Enhancement list */}
             <div className="space-y-3 max-h-96 overflow-y-auto">
@@ -479,13 +499,13 @@ function FileUpload({ className = '' }: FileUploadProps) {
                         </div>
 
                         <div className="text-sm">
-                          <span className="text-gray-500">Original:</span>{' '}
+                          <span className="text-gray-500">Original</span>{' '}
                           <span className="text-gray-700">{enhancement.originalDescription}</span>
                         </div>
 
                         {willEnhance && (
                           <div className="text-sm">
-                            <span className="text-green-600 font-medium">Enhanced:</span>{' '}
+                            <span className="text-green-600 font-medium">Suggested</span>{' '}
                             <span className="text-gray-900 font-medium">{enhancement.enhancedDescription}</span>
                             {enhancement.suggestedCategory && (
                               <span className="ml-2 px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">
@@ -497,7 +517,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
 
                         {!willEnhance && (
                           <div className="text-sm text-gray-400 italic">
-                            Below threshold ({Math.round(minConfidenceScore * 100)}%) - will keep original
+                            Original entry will be kept
                           </div>
                         )}
                       </div>
@@ -518,16 +538,17 @@ function FileUpload({ className = '' }: FileUploadProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Confidence Threshold
+                    How many changes to apply
                   </label>
                   <p className="text-xs text-gray-500">
-                    Only apply enhancements above this confidence
+                    A higher setting keeps more of your original entries.
                   </p>
                 </div>
                 <div className="flex items-center space-x-3">
                   <span className="text-sm text-gray-600">{Math.round(minConfidenceScore * 100)}%</span>
                   <input
                     type="range"
+                    aria-label="How sure AI must be to apply a change"
                     min="0.3"
                     max="0.9"
                     step="0.1"
@@ -541,21 +562,21 @@ function FileUpload({ className = '' }: FileUploadProps) {
           </div>
 
           {/* Decision buttons */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               onClick={handleClearFile}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
             >
-              Start Over
+              Import another file
             </button>
 
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => handleEnhance(false)}
                 disabled={isUploading}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
               >
-                Skip Enhancement
+                Keep original entries
               </button>
               <button
                 onClick={() => handleEnhance(true)}
@@ -568,7 +589,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
                     <span className="ml-2">Applying...</span>
                   </span>
                 ) : (
-                  'Apply Enhancements'
+                  'Apply suggested changes'
                 )}
               </button>
             </div>

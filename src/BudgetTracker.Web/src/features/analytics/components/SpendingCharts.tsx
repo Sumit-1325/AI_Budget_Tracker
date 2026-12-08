@@ -123,7 +123,7 @@ function CategoryTransactions({ scope, category }: { scope: SpendingScope; categ
                         <p className="break-words text-gray-800">{transaction.description}</p>
                         <p className="text-xs">{shortDate(transaction.date)} · {transaction.account}</p>
                       </div>
-                      <span className="shrink-0 tabular-nums">{formatCurrency(Math.abs(transaction.amount))}</span>
+                      <span className="shrink-0 tabular-nums">{formatCurrency(transaction.cashFlowAmount ?? -Math.abs(transaction.amount))}</span>
                     </li>
                   ))}
                 </ul>

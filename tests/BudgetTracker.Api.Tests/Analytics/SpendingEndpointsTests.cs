@@ -3,6 +3,7 @@ using BudgetTracker.Api.Features.Analytics;
 using BudgetTracker.Api.Features.Analytics.Insights;
 using BudgetTracker.Api.Features.Intelligence.Query;
 using BudgetTracker.Api.Features.Transactions;
+using BudgetTracker.Api.Features.Transactions.List;
 using BudgetTracker.Api.Tests.Fixtures;
 
 namespace BudgetTracker.Api.Tests.Analytics;
@@ -30,7 +31,9 @@ public class SpendingEndpointsTests(ApiFixture fixture)
                 Row(user.Id, "Checking", "signed", 15, -20m, "Groceries"),
                 Row(user.Id, "Checking", "expense-only", 6, 14m, "Groceries"),
                 Row(user.Id, "Other account", "other", 5, -60m, "Groceries"),
-                Row(anotherUser.Id, "Checking", "signed", 5, -70m, "Groceries"));
+                Row(anotherUser.Id, "Checking", "signed", 5, -70m, "Groceries"),
+                Row(user.Id, "Checking", "one-deposit", 19, 90m, "Income"),
+                Row(user.Id, "Checking", "one-deposit", 18, -4m, "Groceries"));
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -55,6 +58,7 @@ public class SpendingEndpointsTests(ApiFixture fixture)
         Assert.Equal(groceries.Amount, details.Amount);
         Assert.Equal(groceries.Amount, answer.Amount);
         Assert.Equal(3, details.Count);
+        Assert.Equal(50m, -details.Transactions.Sum(item => item.CashFlowAmount));
         Assert.Equal(details.Transactions.Select(item => item.Id), answer.Transactions!.Select(item => item.Id));
 
         using var missingRequest = await client.PostAsJsonAsync("/api/query/ask",
@@ -62,6 +66,15 @@ public class SpendingEndpointsTests(ApiFixture fixture)
         var missing = Assert.IsType<QueryResponse>(await missingRequest.Content.ReadFromJsonAsync<QueryResponse>(cancellationToken));
         Assert.Equal("no_data", missing.Status);
         Assert.Null(missing.Amount);
+
+        var list = Assert.IsType<PagedResult<TransactionDto>>(
+            await client.GetFromJsonAsync<PagedResult<TransactionDto>>("/api/transactions?pageSize=6", cancellationToken));
+        Assert.Equal(9, list.TotalCount);
+        var firstPage = Assert.IsType<PagedResult<TransactionDto>>(
+            await client.GetFromJsonAsync<PagedResult<TransactionDto>>("/api/transactions?pageSize=1", cancellationToken));
+        Assert.Equal(90m, Assert.Single(firstPage.Items).CashFlowAmount);
+        Assert.Equal(-14m, Assert.Single(list.Items, item => item.Amount == 14m).CashFlowAmount);
+        Assert.Equal(100m, Assert.Single(list.Items, item => item.Amount == 100m).CashFlowAmount);
 
         const string emptyScope = "from=2026-02-01&to=2026-02-07&account=Checking";
         var insights = Assert.IsType<BudgetInsights>(

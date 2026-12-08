@@ -81,23 +81,14 @@ public sealed class SpendingAnalytics(BudgetTrackerContext db)
             income - spending, categories, periods.ToArray());
     }
 
-    // Legacy imports store only the signed amount. Infer the convention per import,
-    // using the entire import so switching dates cannot change a row's direction.
-    private IQueryable<ScopedAmount> GetScopedAmounts(string userId, SpendingScope scope)
+    private IQueryable<TransactionWithCashFlow> GetScopedAmounts(string userId, SpendingScope scope)
     {
         var start = scope.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var end = scope.To.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var ledger = db.Transactions.AsNoTracking().Where(t => t.UserId == userId);
-        return from t in ledger
-               where t.Date >= start && t.Date < end && (scope.Account == null || t.Account == scope.Account)
-               let signed = ledger.Any(other => other.Account == t.Account
-                   && other.ImportSessionHash == t.ImportSessionHash && other.Amount < 0)
-               select new ScopedAmount
-               {
-                   Transaction = t,
-                   Expense = t.Amount < 0 ? -t.Amount : signed ? 0 : t.Amount,
-                   Income = signed && t.Amount > 0 ? t.Amount : 0
-               };
+        var scoped = ledger.Where(t => t.Date >= start && t.Date < end &&
+            (scope.Account == null || t.Account == scope.Account));
+        return scoped.WithCashFlow(ledger);
     }
 
     public async Task<SpendingDetails> GetDetailsAsync(
@@ -128,18 +119,11 @@ public sealed class SpendingAnalytics(BudgetTrackerContext db)
             return new SpendingDetails(0, 0, []);
 
         var transactions = await rows.OrderByDescending(row => row.Transaction.Date)
-            .ThenBy(row => row.Transaction.Id).Take(5).Select(row => row.Transaction)
-            .ToListAsync(cancellationToken);
-        return new SpendingDetails(totals.Amount, totals.Count, transactions.Select(t => t.MapToDto()).ToArray());
+            .ThenBy(row => row.Transaction.Id).Take(5).ReadForDisplayAsync(cancellationToken);
+        return new SpendingDetails(totals.Amount, totals.Count, transactions.ToArray());
     }
 
     private static string? CategoryName(string? category) =>
         string.IsNullOrWhiteSpace(category) ? null : category.Trim();
 
-    private sealed class ScopedAmount
-    {
-        public required Transaction Transaction { get; init; }
-        public decimal Expense { get; init; }
-        public decimal Income { get; init; }
-    }
 }

@@ -1,117 +1,54 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useToast } from '../../../shared/contexts/ToastContext';
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { AuthForm, PasswordField, authInputClass } from './AuthForm';
 
 export default function Register() {
+  const navigate = useNavigate();
+  const { register, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const navigate = useNavigate();
-  const { showToast } = useToast();
-  const { register, isLoading } = useAuth();
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
     if (password !== confirmPassword) {
-      showToast('error', 'Validation Error', 'Passwords do not match');
+      setError('Those passwords don’t match. Retype your password in both fields.');
       return;
     }
 
     try {
-      const result = await register({ email, password });
-
+      const result = await register({ email: email.trim(), password });
       if (!result.success) {
-        throw new Error(result.message || 'Failed to register');
+        setError(result.message || 'Couldn’t create your account. Please try again.');
+        return;
       }
-
-      navigate('/login');
-    } catch (error) {
-      showToast('error', 'Registration Failed', error instanceof Error ? error.message : 'Failed to register');
+      navigate('/login', { replace: true, state: { accountCreated: true } });
+    } catch {
+      setError('Couldn’t create your account. Please try again.');
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Create your account
-          </h2>
-        </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
-              <label htmlFor="email-address" className="sr-only">
-                Email address
-              </label>
-              <input
-                id="email-address"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="confirm-password" className="sr-only">
-                Confirm Password
-              </label>
-              <input
-                id="confirm-password"
-                name="confirm-password"
-                type="password"
-                autoComplete="new-password"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Confirm Password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
-            </div>
-          </div>
-          <p className="text-xs text-gray-500">
-            Password must be at least 6 characters with uppercase, lowercase, a number, and a symbol (e.g. Pass@123).
-          </p>
-
-          <div>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-            >
-              {isLoading ? 'Creating account...' : 'Create account'}
-            </button>
-          </div>
-          <p className="text-center text-sm text-gray-600">
-            Already have an account?{' '}
-            <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
-              Sign in
-            </Link>
-          </p>
-        </form>
+    <AuthForm title="Create your account" description="Start tracking what you earn, save, and spend."
+      action="Create account" busyAction="Creating account…" isLoading={isLoading} error={error} onSubmit={handleSubmit}
+      alternate={{ prompt: 'Already have an account?', label: 'Sign in', to: '/login' }}>
+      <div>
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-900">Email address</label>
+        <input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com"
+          value={email} onChange={event => setEmail(event.target.value)} className={authInputClass} />
       </div>
-    </div>
+      <div>
+        <PasswordField id="password" label="Password" value={password} onChange={setPassword}
+          autoComplete="new-password" describedBy="password-rules" />
+        <p id="password-rules" className="mt-1.5 text-xs leading-relaxed text-slate-600">
+          Use at least 6 characters, including a capital letter, a lowercase letter, a number, and a symbol.
+        </p>
+      </div>
+      <PasswordField id="confirm-password" label="Confirm password" value={confirmPassword}
+        onChange={setConfirmPassword} autoComplete="new-password" />
+    </AuthForm>
   );
 }

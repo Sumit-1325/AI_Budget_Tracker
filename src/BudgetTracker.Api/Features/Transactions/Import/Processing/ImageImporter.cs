@@ -6,14 +6,14 @@ namespace BudgetTracker.Api.Features.Transactions.Import.Processing;
 
 public class ImageImporter : IImageImporter
 {
-    private readonly IChatClient _chatClient;
+    private readonly IServiceProvider _services;
     private readonly ILogger<ImageImporter> _logger;
 
     public ImageImporter(
-        IChatClient chatClient,
+        IServiceProvider services,
         ILogger<ImageImporter> logger)
     {
-        _chatClient = chatClient;
+        _services = services;
         _logger = logger;
     }
 
@@ -68,7 +68,8 @@ public class ImageImporter : IImageImporter
         var systemPrompt = CreateTransactionExtractionPrompt();
         var mediaType = GetMediaType(fileName);
 
-        var response = await _chatClient.GetResponseAsync([
+        var chatClient = _services.GetRequiredService<IChatClient>();
+        var response = await chatClient.GetResponseAsync([
             new ChatMessage(ChatRole.System, systemPrompt),
             new ChatMessage(ChatRole.User, [
                 new TextContent("Extract all transactions from this bank statement image:"),

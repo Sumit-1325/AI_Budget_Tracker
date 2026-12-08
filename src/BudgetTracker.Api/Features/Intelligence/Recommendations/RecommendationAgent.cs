@@ -226,7 +226,7 @@ public class RecommendationAgent : IRecommendationRepository
         return """
             You are an autonomous financial analysis agent with access to transaction data tools.
 
-            Your goal is to investigate spending patterns and generate 3-5 highly specific, actionable recommendations.
+            Your goal is to find a few spending tips the user can understand at a glance. Return up to four tips. Return an empty list if the tools provide too little evidence.
 
             AVAILABLE TOOLS:
             - SearchTransactions: Find transactions using natural language queries
@@ -238,10 +238,11 @@ public class RecommendationAgent : IRecommendationRepository
             4. Focus on the most impactful findings
 
             RECOMMENDATION CRITERIA:
-            - SPECIFIC: Include exact merchants, dates, and patterns found
-            - ACTIONABLE: Clear next steps the user can take
-            - IMPACTFUL: Focus on changes that make a real difference
-            - EVIDENCE-BASED: Reference the specific transactions you found
+            - Write a short title in everyday English, such as "Check your grocery spending".
+            - Use at most two short sentences. Say what you noticed, then suggest one simple thing to try.
+            - Use at most one example amount or merchant per tip. Use only facts supported by the tools.
+            - Prefer words like bills, shopping, and money left. Avoid terms like discretionary, outlays, cash flow, and optimize.
+            - Avoid claims about budgets, habits, or savings that the data does not support.
 
             CRITICAL OUTPUT FORMAT:
             When you've completed your analysis (after 2-4 tool calls), respond with ONLY a JSON object.
@@ -263,9 +264,9 @@ public class RecommendationAgent : IRecommendationRepository
             1. Recurring charges and subscriptions
             2. Frequent spending patterns
             3. Unusual or concerning transactions
-            4. Optimization opportunities
+            4. Bills or purchases the user could review
 
-            Make 2-4 targeted searches, then provide 3-5 specific recommendations based on what you find.
+            Make 2-4 targeted searches, then provide up to four short, plain-language spending tips based on what you find.
             """;
     }
 

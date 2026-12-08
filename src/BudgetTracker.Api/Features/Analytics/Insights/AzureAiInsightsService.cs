@@ -12,13 +12,13 @@ public sealed class AzureAiInsightsService(
         var overview = await analytics.GetOverviewAsync(userId, scope, cancellationToken);
         var facts = new List<InsightFact>();
         if (overview.Categories.FirstOrDefault(category => category.Name != null) is { } top)
-            facts.Add(new("top_category", "Largest categorized expense group", top.Name, top.Amount, top.Count));
+            facts.Add(new("top_category", "Where you spent the most", top.Name, top.Amount, top.Count));
 
         if (overview.Categories.FirstOrDefault(category => category.Name == null) is { } uncategorized)
-            facts.Add(new("uncategorized", "Spending to categorize", null, uncategorized.Amount, uncategorized.Count));
+            facts.Add(new("uncategorized", "Spending without a category", null, uncategorized.Amount, uncategorized.Count));
 
         if (overview.Periods.OrderByDescending(period => period.Spending).FirstOrDefault() is { Spending: > 0 } peak)
-            facts.Add(new("peak", "Highest spending interval", null, peak.Spending, null, peak.From, peak.To));
+            facts.Add(new("peak", "When you spent the most", null, peak.Spending, null, peak.From, peak.To));
 
         if (overview.TransactionCount == 0)
             return new("no_data", "I couldn't find any transactions to summarize for this period and account.", []);
@@ -26,11 +26,11 @@ public sealed class AzureAiInsightsService(
             return new("no_data", "There are transactions in this period, but no recorded expenses to summarize.", []);
 
         var baseline = FormattableString.Invariant(
-            $"Recorded spending was ${overview.Spending:N2} across {overview.Categories.Sum(category => category.Count)} expenses.");
+            $"You spent ${overview.Spending:N2} across {overview.Categories.Sum(category => category.Count)} expenses.");
         if (overview.Categories.FirstOrDefault() is { } largest)
         {
             var label = largest.Name ?? "Uncategorized";
-            baseline += FormattableString.Invariant($" {label} accounted for the largest share at ${largest.Amount:N2}.");
+            baseline += FormattableString.Invariant($" You spent the most on {label} (${largest.Amount:N2}).");
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

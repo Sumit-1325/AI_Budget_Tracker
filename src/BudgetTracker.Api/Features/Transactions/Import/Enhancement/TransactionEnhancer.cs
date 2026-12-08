@@ -10,8 +10,7 @@ namespace BudgetTracker.Api.Features.Transactions.Import.Enhancement;
 
 public class TransactionEnhancer : ITransactionEnhancer
 {
-    private readonly IChatClient _chatClient;
-    private readonly IAzureEmbeddingService _embeddingService;
+    private readonly IServiceProvider _services;
     private readonly ILogger<TransactionEnhancer> _logger;
     private readonly BudgetTrackerContext _context;
 
@@ -19,13 +18,11 @@ public class TransactionEnhancer : ITransactionEnhancer
     private const int ContextWindowDays = 365;
 
     public TransactionEnhancer(
-        IChatClient chatClient,
-        IAzureEmbeddingService embeddingService,
+        IServiceProvider services,
         ILogger<TransactionEnhancer> logger,
         BudgetTrackerContext context)
     {
-        _chatClient = chatClient;
-        _embeddingService = embeddingService;
+        _services = services;
         _logger = logger;
         _context = context;
     }
@@ -43,6 +40,7 @@ public class TransactionEnhancer : ITransactionEnhancer
 
         try
         {
+            var chatClient = _services.GetRequiredService<IChatClient>();
             var contextTransactions = await GetSemanticContextTransactionsAsync(descriptions, userId, account,
                 DefaultContextLimit, currentImportSessionHash);
 
@@ -52,7 +50,7 @@ public class TransactionEnhancer : ITransactionEnhancer
             var systemPrompt = CreateEnhancedSystemPrompt(contextTransactions);
             var userPrompt = CreateUserPrompt(descriptions);
 
-            var response = await _chatClient.GetResponseAsync([
+            var response = await chatClient.GetResponseAsync([
                 new ChatMessage(ChatRole.System, systemPrompt),
                 new ChatMessage(ChatRole.User, userPrompt)
             ]);
@@ -87,7 +85,8 @@ public class TransactionEnhancer : ITransactionEnhancer
         {
             var combinedQuery = string.Join(" ", descriptions.Take(5));
 
-            var queryEmbedding = await _embeddingService.GenerateEmbeddingAsync(combinedQuery);
+            var embeddings = _services.GetRequiredService<IAzureEmbeddingService>();
+            var queryEmbedding = await embeddings.GenerateEmbeddingAsync(combinedQuery);
             var vectorString = queryEmbedding.ToString();
 
             var cutoffDate = DateTime.UtcNow.AddDays(-ContextWindowDays);

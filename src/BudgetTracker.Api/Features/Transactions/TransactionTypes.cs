@@ -54,6 +54,7 @@ public class TransactionDto
     public DateTime Date { get; set; }
     public string Description { get; set; } = string.Empty;
     public decimal Amount { get; set; }
+    public decimal? CashFlowAmount { get; set; }
     public decimal? Balance { get; set; }
     public string? Category { get; set; }
     public string? Labels { get; set; }
@@ -63,7 +64,7 @@ public class TransactionDto
 
 internal static class TransactionExtensions
 {
-    public static TransactionDto MapToDto(this Transaction transaction)
+    public static TransactionDto MapToDto(this Transaction transaction, decimal? cashFlowAmount = null)
     {
         return new TransactionDto
         {
@@ -71,6 +72,7 @@ internal static class TransactionExtensions
             Date = transaction.Date,
             Description = transaction.Description,
             Amount = transaction.Amount,
+            CashFlowAmount = cashFlowAmount,
             Balance = transaction.Balance,
             Category = transaction.Category,
             Labels = transaction.Labels,

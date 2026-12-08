@@ -94,7 +94,7 @@ export default function QueryAssistant({ scope, category }: { scope?: SpendingSc
                       <p className="break-words">{transaction.description}</p>
                       <p className="text-xs">{transaction.date.slice(0, 10)} · {transaction.account}</p>
                     </div>
-                    <span className="shrink-0 tabular-nums">{formatCurrency(Math.abs(transaction.amount))}</span>
+                    <span className="shrink-0 tabular-nums">{formatCurrency(transaction.cashFlowAmount ?? -Math.abs(transaction.amount))}</span>
                   </li>
                 ))}
               </ul>

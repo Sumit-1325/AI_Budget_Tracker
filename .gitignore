@@ -121,6 +121,9 @@ dist
 # Gatsby files
 .cache/
 public
+!/src/BudgetTracker.Web/public/
+/src/BudgetTracker.Web/public/*
+!/src/BudgetTracker.Web/public/samples/
 
 # Vuepress build output
 .vuepress/dist

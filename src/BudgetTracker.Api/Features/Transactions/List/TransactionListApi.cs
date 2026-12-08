@@ -9,32 +9,38 @@ public static class TransactionListApi
 {
     public static IEndpointRouteBuilder MapTransactionListEndpoint(this IEndpointRouteBuilder routes)
     {
-        routes.MapGet("/",
-                async (BudgetTrackerContext db, ClaimsPrincipal claimsPrincipal, int page = 1, int pageSize = 20) =>
-                {
-                    if (page < 1) page = 1;
-                    if (pageSize < 1 || pageSize > 100) pageSize = 20;
+        routes.MapGet("/", async (BudgetTrackerContext db, ClaimsPrincipal claimsPrincipal,
+            CancellationToken cancellationToken, int page = 1, int pageSize = 20) =>
+        {
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 20;
 
-                    var query = db.Transactions.Where(t => t.UserId == claimsPrincipal.GetUserId());
-                    var totalCount = await query.CountAsync();
+            var userId = claimsPrincipal.GetUserId();
+            var ledger = db.Transactions.AsNoTracking().Where(t => t.UserId == userId);
+            var totalCount = await ledger.CountAsync(cancellationToken);
+            var offset = ((long)page - 1) * pageSize;
 
-                    var items = await query
-                        .OrderByDescending(t => t.Date)
-                        .ThenByDescending(t => t.ImportedAt)
-                        .Skip((page - 1) * pageSize)
-                        .Take(pageSize)
-                        .ToListAsync();
+            List<TransactionDto> items = [];
+            if (offset < totalCount)
+            {
+                var pageRows = ledger
+                    .OrderByDescending(t => t.Date)
+                    .ThenByDescending(t => t.ImportedAt)
+                    .ThenBy(t => t.Id)
+                    .Skip((int)offset)
+                    .Take(pageSize);
 
-                    var result = new PagedResult<Transaction>
-                    {
-                        Items = items,
-                        TotalCount = totalCount,
-                        Page = page,
-                        PageSize = pageSize
-                    };
+                items = await pageRows.WithCashFlow(ledger).ReadForDisplayAsync(cancellationToken);
+            }
 
-                    return Results.Ok(result);
-                });
+            return Results.Ok(new PagedResult<TransactionDto>
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            });
+        });
 
         return routes;
     }

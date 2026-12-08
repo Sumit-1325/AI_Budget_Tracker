@@ -1,89 +1,70 @@
-import { useLoaderData, useNavigation } from 'react-router-dom';
-import type { TransactionListDto } from '../types';
+import { useLoaderData, useNavigate, useNavigation } from 'react-router-dom';
+import type { Transaction, TransactionListDto } from '../types';
 import EmptyState from '../../../shared/components/EmptyState';
 import Pagination from '../../../shared/components/Pagination';
 import { SkeletonCardRow } from '../../../shared/components/Skeleton';
-import { formatDate } from '../../../shared/utils/formatters';
+import { formatCurrency } from '../../../shared/utils/formatters';
+
+const statementDate = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+});
+
+function TransactionRow({ transaction }: { transaction: Transaction }) {
+  const amount = transaction.cashFlowAmount;
+  const direction = amount == null ? 'Direction unavailable'
+    : amount < 0 ? 'Money out' : amount > 0 ? 'Money in' : 'No change';
+  const color = amount == null || amount === 0 ? 'text-slate-700'
+    : amount < 0 ? 'text-red-700' : 'text-emerald-700';
+
+  return (
+    <li className="flex items-start justify-between gap-4 rounded-lg border border-gray-200 bg-white p-4">
+      <div className="min-w-0">
+        <p className="break-words text-sm font-medium text-gray-900">{transaction.description}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-600">
+          <time dateTime={transaction.date}>{statementDate.format(new Date(transaction.date))}</time>
+          {transaction.category && <span className="rounded bg-gray-100 px-2 py-0.5">{transaction.category}</span>}
+          {transaction.account && <span className="rounded bg-blue-50 px-2 py-0.5 text-blue-800">{transaction.account}</span>}
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className={`text-sm font-semibold tabular-nums ${color}`}>
+          {amount != null && amount > 0 && '+'}{formatCurrency(amount ?? Math.abs(transaction.amount))}
+        </p>
+        <p className="mt-1 text-xs text-gray-600">{direction}</p>
+      </div>
+    </li>
+  );
+}
 
 export default function TransactionList() {
   const data = useLoaderData() as TransactionListDto;
-  const navigation = useNavigation();
-  const isLoading = navigation.state === 'loading';
-
-  const formatAmount = (amount: number) => {
-    const isPositive = amount >= 0;
-    const colorClass = isPositive ? 'text-green-600' : 'text-red-600';
-    const sign = isPositive ? '+' : '';
-    return (
-      <span className={`inline-flex items-center font-medium ${colorClass}`}>
-        {sign}${Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-      </span>
-    );
-  };
+  const isLoading = useNavigation().state === 'loading';
+  const navigate = useNavigate();
 
   if (isLoading) {
     return (
       <div className="space-y-4">
-        {Array.from({ length: 8 }).map((_, index) => (
-          <SkeletonCardRow key={index} />
-        ))}
+        {Array.from({ length: 8 }).map((_, index) => <SkeletonCardRow key={index} />)}
       </div>
-    );
-  }
-
-  if (!data.items || data.items.length === 0) {
-    return (
-      <EmptyState
-        title="No transactions found"
-        description="You haven't imported any transactions yet. Start by uploading a CSV file."
-        action={{
-          label: 'Import Transactions',
-          onClick: () => {
-            window.location.href = '/import';
-          }
-        }}
-      />
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        {data.items.map((transaction) => (
-          <div key={transaction.id} className="bg-white rounded-lg border border-neutral-100 p-4 hover:shadow-sm transition-shadow duration-200">
-            <div className="flex justify-between items-start gap-4">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {transaction.description}
-                  </p>
-                  {transaction.category && (
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${transaction.category === 'Uncategorized'
-                      ? 'bg-red-100 text-red-700'
-                      : 'bg-neutral-100 text-neutral-600'
-                      }`}>
-                      {transaction.category}
-                    </span>
-                  )}
-                  {transaction.account && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">
-                      {transaction.account}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-500 mt-1">
-                  {formatDate(transaction.date)}
-                </p>
-              </div>
-              <div className="flex-shrink-0 text-sm">
-                {formatAmount(transaction.amount)}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Pagination */}
+      {data.items.length > 0 ? (
+        <ul className="space-y-2" aria-label="Imported transactions">
+          {data.items.map(transaction => <TransactionRow key={transaction.id} transaction={transaction} />)}
+        </ul>
+      ) : (
+        <EmptyState
+          title={data.totalCount > 0 ? 'No transactions on this page' : 'No transactions yet'}
+          description={data.totalCount > 0 ? 'Choose another page.' : 'Upload a CSV or a picture of your statement.'}
+          action={data.totalCount > 0 ? undefined : {
+            label: 'Import transactions',
+            onClick: () => { void navigate('/import'); },
+          }}
+        />
+      )}
       {data.totalPages > 1 && (
         <Pagination
           currentPage={data.page}

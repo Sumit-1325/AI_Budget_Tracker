@@ -4,12 +4,12 @@ namespace BudgetTracker.Api.Features.Transactions.Import.Processing;
 
 public class CsvAnalyzer : ICsvAnalyzer
 {
-    private readonly IChatClient _chatClient;
+    private readonly IServiceProvider _services;
     private readonly ILogger<CsvAnalyzer> _logger;
 
-    public CsvAnalyzer(IChatClient chatClient, ILogger<CsvAnalyzer> logger)
+    public CsvAnalyzer(IServiceProvider services, ILogger<CsvAnalyzer> logger)
     {
-        _chatClient = chatClient;
+        _services = services;
         _logger = logger;
     }
 
@@ -20,7 +20,8 @@ public class CsvAnalyzer : ICsvAnalyzer
 
         try
         {
-            var response = await _chatClient.GetResponseAsync([
+            var chatClient = _services.GetRequiredService<IChatClient>();
+            var response = await chatClient.GetResponseAsync([
                 new ChatMessage(ChatRole.System, systemPrompt),
                 new ChatMessage(ChatRole.User, userPrompt)
             ]);

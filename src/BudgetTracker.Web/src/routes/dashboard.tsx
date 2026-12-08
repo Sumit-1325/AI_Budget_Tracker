@@ -69,9 +69,9 @@ export default function Dashboard() {
             <>
               <dl className="grid gap-3 sm:grid-cols-3">
                 {[
-                  { label: 'Recorded inflows', value: overview.income },
+                  { label: 'Money in', value: overview.income },
                   { label: 'Spending', value: overview.spending },
-                  { label: 'Net cash flow', value: overview.netCashFlow },
+                  { label: 'Money in minus spending', value: overview.netCashFlow },
                 ].map(item => (
                   <div key={item.label} className="rounded-xl border border-gray-200 bg-white p-5">
                     <dt className="text-sm font-medium text-gray-600">{item.label}</dt>

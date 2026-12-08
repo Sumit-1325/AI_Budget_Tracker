@@ -3,6 +3,7 @@ export interface Transaction {
   date: string;
   description: string;
   amount: number;
+  cashFlowAmount?: number | null;
   balance?: number;
   category?: string;
   labels?: string;
