@@ -62,24 +62,25 @@ public class AzureAiInsightsService : IInsightsService
 
     private BudgetBreakdown CalculateBudgetBreakdown(List<Transaction> transactions)
     {
-        var expenses = transactions.Where(t => t.Amount < 0).ToList();
-        var totalExpenses = Math.Abs(expenses.Sum(t => t.Amount));
+        var hasNegativeAmounts = transactions.Any(t => t.Amount < 0);
+        var expenses = hasNegativeAmounts ? transactions.Where(t => t.Amount < 0).ToList() : transactions;
+        var totalExpenses = expenses.Sum(t => Math.Abs(t.Amount));
 
         if (totalExpenses == 0)
         {
             return new BudgetBreakdown();
         }
 
-        var needsCategories = new[] { "Housing", "Transportation", "Groceries", "Healthcare", "Utilities", "Insurance" };
+        var needsCategories = new[] { "Housing", "Transportation", "Transport", "Groceries", "Healthcare", "Health", "Utilities", "Insurance" };
         var savingsCategories = new[] { "Savings", "Investment", "Retirement" };
 
-        var needsAmount = Math.Abs(expenses
+        var needsAmount = expenses
             .Where(t => needsCategories.Contains(t.Category, StringComparer.OrdinalIgnoreCase))
-            .Sum(t => t.Amount));
+            .Sum(t => Math.Abs(t.Amount));
 
-        var savingsAmount = Math.Abs(expenses
+        var savingsAmount = expenses
             .Where(t => savingsCategories.Contains(t.Category, StringComparer.OrdinalIgnoreCase))
-            .Sum(t => t.Amount));
+            .Sum(t => Math.Abs(t.Amount));
 
         var wantsAmount = totalExpenses - needsAmount - savingsAmount;
 

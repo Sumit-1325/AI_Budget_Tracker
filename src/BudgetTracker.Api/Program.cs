@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Azure.AI.OpenAI;
 using OpenAI;
 using BudgetTracker.Api.AntiForgery;
@@ -141,7 +142,13 @@ static OpenAIClient CreateOpenAiClient(AzureAiConfiguration config)
         return new AzureOpenAIClient(endpointUri, credential);
     }
 
-    return new OpenAIClient(credential, new OpenAIClientOptions { Endpoint = endpointUri });
+    var options = new OpenAIClientOptions
+    {
+        Endpoint = endpointUri,
+        Transport = new HttpClientPipelineTransport(new HttpClient(new GeminiThoughtSignatureHandler()))
+    };
+
+    return new OpenAIClient(credential, options);
 }
 
 builder.Services.AddSingleton<OpenAIClient>(sp =>

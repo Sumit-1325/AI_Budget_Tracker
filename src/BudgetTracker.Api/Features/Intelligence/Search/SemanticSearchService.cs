@@ -47,6 +47,31 @@ public class SemanticSearchService : ISemanticSearchService
                     LIMIT {2}", userId, vectorString, maxResults)
                 .ToListAsync();
 
+            if (similarTransactions.Count == 0)
+            {
+                // Fallback when embeddings have not been generated yet (background job runs every 5 min)
+                var terms = queryText
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(t => t.Length >= 3)
+                    .Take(5)
+                    .ToArray();
+
+                var candidates = await _context.Transactions
+                    .Where(t => t.UserId == userId)
+                    .OrderByDescending(t => t.Date)
+                    .Take(200)
+                    .ToListAsync();
+
+                similarTransactions = terms.Length > 0
+                    ? candidates
+                        .Where(t => terms.Any(term =>
+                            t.Description.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                            (t.Category?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)))
+                        .Take(maxResults)
+                        .ToList()
+                    : candidates.Take(maxResults).ToList();
+            }
+
             _logger.LogInformation("Found {Count} relevant transactions for query: {Query}",
                 similarTransactions.Count, queryText[..Math.Min(queryText.Length, 50)]);
 

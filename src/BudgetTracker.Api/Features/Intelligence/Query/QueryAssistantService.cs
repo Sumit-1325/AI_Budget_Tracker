@@ -87,7 +87,7 @@ public class QueryAssistantService : IQueryAssistantService
                         .OfType<TextContent>()
                         .FirstOrDefault();
 
-                    return ParseResponse(textContent?.Text ?? "I couldn't generate an answer.");
+                    return ParseResponse(textContent?.Text ?? "Sorry, I don't have enough context for that. Would you like me to explain another part of your finances?");
                 }
                 else if (response.FinishReason == ChatFinishReason.Length)
                 {
@@ -97,14 +97,14 @@ public class QueryAssistantService : IQueryAssistantService
                 else if (response.FinishReason == ChatFinishReason.ContentFilter)
                 {
                     _logger.LogWarning("Query agent content filtered at iteration {Iteration}", iteration);
-                    return new QueryResponse { Answer = "I'm unable to process that question." };
+                    return new QueryResponse { Answer = "Sorry, I don't have context for that. Would you like me to explain something else about your finances?" };
                 }
             }
 
             _logger.LogWarning("Query agent reached max iterations for query: {Query}", query);
             return new QueryResponse
             {
-                Answer = "I wasn't able to fully analyze your question. Please try rephrasing it."
+                Answer = "Sorry, I don't have enough context to complete that answer. Would you like me to explain another part of your spending?"
             };
         }
         catch (Exception ex)
@@ -112,7 +112,7 @@ public class QueryAssistantService : IQueryAssistantService
             _logger.LogError(ex, "Failed to process query: {Query} for user {UserId}", query, userId);
             return new QueryResponse
             {
-                Answer = "I'm sorry, I couldn't process your question right now. Please try again later."
+                Answer = "Sorry, I don't have context for that right now. Would you like me to explain another part of your finances?"
             };
         }
     }
@@ -171,10 +171,11 @@ public class QueryAssistantService : IQueryAssistantService
             - GetCategorySpending: Get spending totals grouped by category (e.g., top spending categories, total by category)
 
             STRATEGY:
-            - For questions about specific merchants or items: use SearchTransactions
+            - For questions about specific merchants, items, or transactions: use SearchTransactions
             - For questions about spending totals or category breakdowns: use GetCategorySpending
             - For complex questions: combine both tools (e.g., search first, then aggregate)
-            - Only call tools when you need data — if the question is general, answer directly
+            - If the tools return no matching transactions or data for the question, respond clearly with:
+              "Sorry, I don't have context for that in your transactions. Would you like me to explain another part of your spending or categories?"
 
             RESPONSE FORMAT:
             Always respond with JSON in this exact format:

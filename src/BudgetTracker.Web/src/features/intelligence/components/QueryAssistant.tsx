@@ -45,12 +45,12 @@ export default function QueryAssistant({ className = "" }: QueryAssistantProps) 
   };
 
   const suggestedQueries = [
-    "What was my biggest expense last week?",
-    "How much did I spend on groceries this month?",
-    "Show me all transactions over $100",
-    "What's my average daily spending?",
     "Which category do I spend the most on?",
-    "When did I last go to Starbucks?"
+    "Show my total spending breakdown by category",
+    "How much have I spent on Food and Groceries?",
+    "Find my Transport and travel expenses",
+    "What Utilities or bill payments do I have?",
+    "Show my recent Shopping transactions"
   ];
 
   return (

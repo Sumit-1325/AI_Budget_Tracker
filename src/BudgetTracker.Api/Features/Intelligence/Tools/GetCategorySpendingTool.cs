@@ -40,7 +40,12 @@ public class GetCategorySpendingTool
 
         if (!includeIncome)
         {
-            query = query.Where(t => t.Amount < 0);
+            // Support both signed bank statements (expenses < 0) and expense-only CSVs (all positive amounts)
+            var hasNegativeAmounts = await query.AnyAsync(t => t.Amount < 0);
+            if (hasNegativeAmounts)
+            {
+                query = query.Where(t => t.Amount < 0);
+            }
         }
 
         var categorySpending = await query
@@ -48,10 +53,10 @@ public class GetCategorySpendingTool
             .Select(g => new
             {
                 Category = g.Key,
-                Total = g.Sum(t => t.Amount),
+                Total = g.Sum(t => Math.Abs(t.Amount)),
                 Count = g.Count()
             })
-            .OrderBy(c => c.Total) // Most negative (biggest expense) first
+            .OrderByDescending(c => c.Total)
             .Take(topN)
             .ToListAsync();
 
