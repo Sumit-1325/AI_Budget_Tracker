@@ -1,4 +1,4 @@
-import { useLoaderData, useNavigate, useNavigation } from 'react-router-dom';
+import { useNavigate, useNavigation } from 'react-router-dom';
 import type { Transaction, TransactionListDto } from '../types';
 import EmptyState from '../../../shared/components/EmptyState';
 import Pagination from '../../../shared/components/Pagination';
@@ -36,8 +36,7 @@ function TransactionRow({ transaction }: { transaction: Transaction }) {
   );
 }
 
-export default function TransactionList() {
-  const data = useLoaderData() as TransactionListDto;
+export default function TransactionList({ data }: { data: TransactionListDto }) {
   const isLoading = useNavigation().state === 'loading';
   const navigate = useNavigate();
 

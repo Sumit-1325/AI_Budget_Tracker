@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useToast } from '../../../shared/contexts/ToastContext';
 import { apiClient } from '../../../api';
 import { transactionsApi } from '../api';
+import { transactionFilterParams } from '../filters';
 import type { ImportResult, EnhanceImportResult } from '../types';
 import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
 import { DetectionProgressIndicator } from './DetectionProgressIndicator';
@@ -10,6 +11,7 @@ import { DetectionMethodBadge } from './DetectionMethodBadge';
 
 interface FileUploadProps {
   className?: string;
+  onUploaded?: () => void;
 }
 
 type Step = 'upload' | 'preview' | 'complete';
@@ -58,7 +60,7 @@ const getErrorMessage = (error: unknown, fileName: string): string => {
   return message;
 };
 
-function FileUpload({ className = '' }: FileUploadProps) {
+function FileUpload({ className = '', onUploaded }: FileUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -186,6 +188,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
 
       setImportResult(result);
       setCurrentStep('preview');
+      onUploaded?.();
 
       showSuccess(
         `Successfully imported ${result.importedCount} transactions from ${getFileTypeLabel(selectedFile.name).toLowerCase()}`
@@ -199,7 +202,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
       setUploadProgress(0);
       setCurrentPhase('uploading');
     }
-  }, [selectedFile, account, showError, showSuccess]);
+  }, [selectedFile, account, showError, showSuccess, onUploaded]);
 
   const handleEnhance = useCallback(async (applyEnhancements: boolean) => {
     if (!importResult) return;
@@ -226,7 +229,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
       }
 
       setTimeout(() => {
-        navigate('/transactions');
+        navigate('/transactions?' + transactionFilterParams({ importId: importResult.importSessionHash }));
       }, 4000);
     } catch (error) {
       showError('Enhancement Failed', 'Failed to apply enhancements');
@@ -250,61 +253,12 @@ function FileUpload({ className = '' }: FileUploadProps) {
 
   return (
     <div className={`space-y-8 ${className}`}>
-      {/* Step Indicator */}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        {/* Step 1: Upload */}
-        <div className={`flex items-center space-x-2 ${
-          currentStep === 'upload' ? 'text-blue-600' : 'text-green-600'
-        }`}>
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-            currentStep === 'upload' ? 'bg-blue-100 text-blue-600' : 'bg-green-100 text-green-600'
-          }`}>
-            {currentStep === 'upload' ? '1' : '✓'}
-          </div>
-          <span className="text-sm font-medium">Upload</span>
-        </div>
-
-        <div className={`w-12 h-0.5 ${
-          currentStep !== 'upload' ? 'bg-green-600' : 'bg-gray-200'
-        }`} />
-
-        {/* Step 2: Preview */}
-        <div className={`flex items-center space-x-2 ${
-          currentStep === 'preview' ? 'text-blue-600' :
-          currentStep === 'complete' ? 'text-green-600' : 'text-gray-400'
-        }`}>
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-            currentStep === 'preview' ? 'bg-blue-100 text-blue-600' :
-            currentStep === 'complete' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'
-          }`}>
-            {currentStep === 'complete' ? '✓' : '2'}
-          </div>
-          <span className="text-sm font-medium">Review</span>
-        </div>
-
-        <div className={`w-12 h-0.5 ${
-          currentStep === 'complete' ? 'bg-green-600' : 'bg-gray-200'
-        }`} />
-
-        {/* Step 3: Complete */}
-        <div className={`flex items-center space-x-2 ${
-          currentStep === 'complete' ? 'text-green-600' : 'text-gray-400'
-        }`}>
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-            currentStep === 'complete' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-400'
-          }`}>
-            {currentStep === 'complete' ? '✓' : '3'}
-          </div>
-          <span className="text-sm font-medium">Complete</span>
-        </div>
-      </div>
-
       {/* Step 1: Upload */}
       {currentStep === 'upload' && (
         <>
           {/* Drag-and-drop area */}
           <div
-            className={`relative border-2 border-dashed rounded-2xl p-10 text-center transition-all ${
+            className={`relative border-2 border-dashed rounded-xl p-6 text-center sm:p-8 transition-all ${
               isDragOver ? 'border-blue-400 bg-blue-50' : 'border-gray-300 hover:border-blue-300'
             }`}
             onDragOver={handleDragOver}
@@ -343,7 +297,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-lg font-medium text-gray-900">Upload Bank Statement</p>
+                    <p className="text-lg font-medium text-gray-900">Choose a statement</p>
                     <p className="text-sm text-gray-500">Choose a file or drop it here</p>
                     <p className="mt-1 text-xs text-gray-400">
                       CSV, PNG, JPG, or JPEG · Up to 10 MB
@@ -619,7 +573,7 @@ function FileUpload({ className = '' }: FileUploadProps) {
             </div>
 
             <button
-              onClick={() => navigate('/transactions')}
+              onClick={() => navigate('/transactions?' + transactionFilterParams({ importId: importResult?.importSessionHash }))}
               className="px-6 py-3 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
             >
               View Transactions

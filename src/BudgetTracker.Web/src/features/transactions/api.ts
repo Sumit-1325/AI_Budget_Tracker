@@ -1,6 +1,7 @@
 import { apiClient } from '../../api';
 import type {
   TransactionListDto,
+  TransactionFilterOptions,
   GetTransactionsParams,
   ImportTransactionsParams,
   ImportResult,
@@ -15,10 +16,15 @@ function handleError(message: string, error: any): void {
 
 export const transactionsApi = {
   async getTransactions(params: GetTransactionsParams = {}): Promise<TransactionListDto> {
-    const { page = 1, pageSize = 20 } = params;
+    const { page = 1, pageSize = 20, ...filter } = params;
     const response = await apiClient.get<TransactionListDto>('/transactions', {
-      params: { page, pageSize }
+      params: { ...filter, page, pageSize }
     });
+    return response.data;
+  },
+
+  async getFilters(signal?: AbortSignal): Promise<TransactionFilterOptions> {
+    const response = await apiClient.get<TransactionFilterOptions>('/transactions/filters', { signal });
     return response.data;
   },
 

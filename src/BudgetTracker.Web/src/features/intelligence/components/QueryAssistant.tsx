@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatCurrency } from '../../../shared/utils/formatters';
-import type { SpendingScope } from '../../analytics/types';
+import type { TransactionFilter } from '../../transactions/types';
 import { intelligenceApi, type QueryResponse } from '../api';
 
 const defaultSuggestions = ['What is my total spending?', 'Which category did I spend the most on?'];
 
-export default function QueryAssistant({ scope, category }: { scope?: SpendingScope; category?: string | null }) {
+export default function QueryAssistant({ scope, category }: { scope?: TransactionFilter; category?: string | null }) {
   const [query, setQuery] = useState('');
   const [response, setResponse] = useState<QueryResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,7 +45,8 @@ export default function QueryAssistant({ scope, category }: { scope?: SpendingSc
     <section className="min-w-0 rounded-xl border border-gray-200 bg-white p-5" aria-labelledby="assistant-title">
       <h2 id="assistant-title" className="text-lg font-semibold text-gray-900">Ask about your spending</h2>
       <p className="mt-1 text-sm text-gray-600">
-        {scope ? `${scope.from} to ${scope.to} · ${scope.account || 'All accounts'}` : 'Latest available month · All accounts'}
+        {scope?.from && scope.to ? `${scope.from} to ${scope.to}` : scope?.period === 'all' ? 'All time' : 'Selected period'}
+        {' · '}{scope?.importId ? 'Selected upload' : scope?.account || 'All accounts'}
       </p>
       <form className="mt-4 flex flex-wrap gap-2" onSubmit={submit}>
         <label className="sr-only" htmlFor="assistant-question">Spending question</label>

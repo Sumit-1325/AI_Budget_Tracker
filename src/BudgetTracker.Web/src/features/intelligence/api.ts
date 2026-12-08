@@ -1,8 +1,8 @@
 import api from '../../api/client';
-import type { Transaction } from '../transactions/types';
-import type { SpendingCategory, SpendingScope } from '../analytics/types';
+import type { Transaction, TransactionFilter } from '../transactions/types';
+import type { SpendingCategory } from '../analytics/types';
 
-export interface QueryRequest extends Partial<SpendingScope> {
+export interface QueryRequest extends TransactionFilter {
   query: string;
 }
 
@@ -28,7 +28,7 @@ export interface ProactiveRecommendation {
 }
 
 export const intelligenceApi = {
-  askQuery: async (query: string, scope: SpendingScope | undefined, signal: AbortSignal): Promise<QueryResponse> => {
+  askQuery: async (query: string, scope: TransactionFilter | undefined, signal: AbortSignal): Promise<QueryResponse> => {
     const response = await api.post<QueryResponse>('/query/ask', { query, ...scope } satisfies QueryRequest, { signal });
     return response.data;
   },

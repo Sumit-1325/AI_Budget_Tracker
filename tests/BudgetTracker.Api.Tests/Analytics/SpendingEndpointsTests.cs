@@ -83,6 +83,65 @@ public class SpendingEndpointsTests(ApiFixture fixture)
         Assert.Empty(insights.Findings);
     }
 
+    [Fact]
+    public async Task Upload_And_Period_Filters_Agree_Across_Endpoints()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var email = $"upload-{Guid.NewGuid():N}@example.com";
+        var user = await fixture.CreateTestUserAsync(email);
+        var other = await fixture.CreateTestUserAsync($"other-{email}");
+        using var client = fixture.CreateClient();
+        fixture.AuthenticateClient(client, user.Id, email);
+
+        await using (var db = fixture.CreateBudgetTrackerDbContext())
+        {
+            var earlier = Row(user.Id, "Checking", "first-file", 2, -15m, "Groceries");
+            earlier.Date = new DateTime(2025, 12, 20, 0, 0, 0, DateTimeKind.Utc);
+            db.Transactions.AddRange(earlier,
+                Row(user.Id, "Checking", "first-file", 2, -10m, "Groceries"),
+                Row(user.Id, "Checking", "first-file", 9, -20m, "Groceries"),
+                Row(user.Id, "Checking", "second-file", 9, 30m, "Groceries"),
+                Row(other.Id, "Checking", "private-file", 9, -99m, "Groceries"));
+            await db.SaveChangesAsync(token);
+        }
+
+        var options = Assert.IsType<TransactionFilterOptions>(
+            await client.GetFromJsonAsync<TransactionFilterOptions>("/api/transactions/filters", token));
+        Assert.Equal(2, options.Imports.Length);
+        Assert.DoesNotContain(options.Imports, file => file.Id == "private-file");
+
+        const string filter = "period=month&anchor=2026-01-15&importId=first-file";
+        var list = Assert.IsType<PagedResult<TransactionDto>>(
+            await client.GetFromJsonAsync<PagedResult<TransactionDto>>($"/api/transactions?{filter}&pageSize=1", token));
+        Assert.Equal(2, list.TotalCount);
+        Assert.Equal(-20m, Assert.Single(list.Items).CashFlowAmount);
+
+        var overview = Assert.IsType<SpendingOverview>(
+            await client.GetFromJsonAsync<SpendingOverview>($"/api/analytics/overview?{filter}", token));
+        Assert.Equal(30m, overview.Spending);
+        Assert.Equal(new DateOnly(2026, 1, 8), overview.Periods[1].From);
+        var details = Assert.IsType<SpendingDetails>(
+            await client.GetFromJsonAsync<SpendingDetails>($"/api/analytics/category?{filter}&category=Groceries", token));
+        Assert.Equal(overview.Spending, details.Amount);
+
+        using var answerRequest = await client.PostAsJsonAsync("/api/query/ask",
+            new QueryRequest("What is my total spending?", null, null, null, "first-file",
+                "month", new DateOnly(2026, 1, 15)), token);
+        var answer = Assert.IsType<QueryResponse>(await answerRequest.Content.ReadFromJsonAsync<QueryResponse>(token));
+        Assert.Equal(overview.Spending, answer.Amount);
+
+        var annual = Assert.IsType<SpendingOverview>(await client.GetFromJsonAsync<SpendingOverview>(
+            "/api/analytics/overview?period=year&anchor=2026-01-01", token));
+        Assert.Equal(60m, annual.Spending);
+        Assert.Equal(12, annual.Periods.Length);
+        Assert.Equal(new DateOnly(2026, 2, 1), annual.Periods[1].From);
+
+        var all = Assert.IsType<SpendingOverview>(await client.GetFromJsonAsync<SpendingOverview>(
+            "/api/analytics/overview?period=all", token));
+        Assert.Equal(75m, all.Spending);
+        Assert.Equal(4, all.TransactionCount);
+    }
+
     private static Transaction Row(string userId, string account, string import, int day, decimal amount, string? category) =>
         new()
         {

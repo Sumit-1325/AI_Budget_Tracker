@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../../../shared/utils/formatters';
 import { analyticsApi } from '../api';
-import type { BudgetInsights, SpendingScope } from '../types';
+import type { TransactionFilter } from '../../transactions/types';
+import type { BudgetInsights } from '../types';
 
-export function InsightsCard({ scope }: { scope?: SpendingScope }) {
+export function InsightsCard({ scope }: { scope?: TransactionFilter }) {
   const request = useRef<AbortController | null>(null);
   const [insights, setInsights] = useState<BudgetInsights | null>(null);
   const [loading, setLoading] = useState(false);

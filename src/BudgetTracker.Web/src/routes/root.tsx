@@ -16,7 +16,7 @@ export default function Root() {
     try {
       await authApi.logout();
       navigate('/login');
-    } catch (error) {
+    } catch {
       showToast('error', 'Logout Failed', 'Unable to complete logout process');
     }
   };
@@ -24,21 +24,21 @@ export default function Root() {
   return (
     <div className="min-h-screen bg-gray-50">
       <nav className="bg-white/80 backdrop-blur-md border-b border-gray-200/60 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8">
           <div className="flex justify-between h-18">
             <div className="flex items-center">
               <NavLink to="/" className="flex items-center space-x-3 text-xl font-semibold text-gray-900 hover:text-gray-700 transition-colors duration-200 group">
-                <div className="p-2 bg-blue-50 rounded-xl group-hover:bg-blue-100 transition-colors duration-200">
+                <div className="p-1.5 sm:p-2 bg-blue-50 rounded-xl group-hover:bg-blue-100 transition-colors duration-200">
                   <WalletIcon />
                 </div>
                 <span className="hidden sm:block">Budget Tracker</span>
               </NavLink>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-1 sm:space-x-2">
               <NavLink
                 to="/dashboard"
                 className={({ isActive }: { isActive: boolean }) =>
-                  `px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${isActive
+                  `px-2 py-2.5 rounded-xl text-sm sm:px-4 font-medium transition-all duration-200 ${isActive
                     ? 'bg-blue-100 text-blue-700 shadow-soft'
                     : 'text-primary-600 hover:text-gray-900 hover:bg-gray-50'
                   }`
@@ -49,7 +49,7 @@ export default function Root() {
               <NavLink
                 to="/transactions"
                 className={({ isActive }: { isActive: boolean }) =>
-                  `px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${isActive
+                  `px-2 py-2.5 rounded-xl text-sm sm:px-4 font-medium transition-all duration-200 ${isActive
                     ? 'bg-blue-100 text-blue-700 shadow-soft'
                     : 'text-primary-600 hover:text-gray-900 hover:bg-gray-50'
                   }`
@@ -60,7 +60,7 @@ export default function Root() {
               <NavLink
                 to="/import"
                 className={({ isActive }: { isActive: boolean }) =>
-                  `px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${isActive
+                  `px-2 py-2.5 rounded-xl text-sm sm:px-4 font-medium transition-all duration-200 ${isActive
                     ? 'bg-blue-100 text-blue-700 shadow-soft'
                     : 'text-primary-600 hover:text-gray-900 hover:bg-gray-50'
                   }`
@@ -70,7 +70,7 @@ export default function Root() {
               </NavLink>
               <button
                 onClick={handleLogout}
-                className="px-4 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-all duration-200"
+                className="px-2 py-2.5 rounded-xl text-sm sm:px-4 font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-all duration-200"
               >
                 Logout
               </button>

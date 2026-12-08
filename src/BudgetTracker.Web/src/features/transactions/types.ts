@@ -22,7 +22,32 @@ export interface TransactionListDto {
   hasPreviousPage: boolean;
 }
 
-export interface GetTransactionsParams {
+export type TransactionPeriod = 'week' | 'month' | 'year' | 'all' | 'custom';
+
+export interface TransactionFilter {
+  from?: string;
+  to?: string;
+  anchor?: string;
+  account?: string | null;
+  importId?: string | null;
+  period?: TransactionPeriod | null;
+}
+
+export interface UploadedFile {
+  id: string;
+  account: string | null;
+  uploadedAt: string;
+  firstDate: string;
+  lastDate: string;
+  count: number;
+}
+
+export interface TransactionFilterOptions {
+  accounts: string[];
+  imports: UploadedFile[];
+}
+
+export interface GetTransactionsParams extends TransactionFilter {
   page?: number;
   pageSize?: number;
 }

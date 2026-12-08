@@ -4,46 +4,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BudgetTracker.Api.Features.Analytics;
 
-public sealed record SpendingScope(DateOnly From, DateOnly To, string? Account)
-{
-    public static bool IsValid(DateOnly? from, DateOnly? to) =>
-        (from, to) switch
-        {
-            (null, null) => true,
-            ({ } start, { } end) => end >= start && end.DayNumber - start.DayNumber < 366
-                                   && end < DateOnly.MaxValue,
-            _ => false
-        };
-}
+public sealed record SpendingScope(
+    DateOnly From, DateOnly To, string? Account, string? ImportId = null, string? Period = null);
 
 public sealed record SpendingCategory(string? Name, decimal Amount, int Count);
 public sealed record SpendingPeriod(DateOnly From, DateOnly To, decimal Spending);
 public sealed record SpendingOverview(
     SpendingScope Scope, string[] Accounts, int TransactionCount, decimal Income, decimal Spending,
-    decimal NetCashFlow, SpendingCategory[] Categories, SpendingPeriod[] Periods);
+    decimal NetCashFlow, SpendingCategory[] Categories, SpendingPeriod[] Periods, UploadedFile[] Imports);
 
 public sealed record SpendingDetails(decimal Amount, int Count, TransactionDto[] Transactions);
 
 public sealed class SpendingAnalytics(BudgetTrackerContext db)
 {
     public async Task<SpendingScope> ResolveScopeAsync(
-        string userId, DateOnly? from, DateOnly? to, string? account, CancellationToken cancellationToken)
+        string userId, TransactionFilter filter, CancellationToken cancellationToken)
     {
-        if (from is { } start && to is { } end)
-            return new SpendingScope(start, end, account);
-
-        var latest = await db.Transactions.Where(t => t.UserId == userId && (account == null || t.Account == account))
-            .MaxAsync(t => (DateTime?)t.Date, cancellationToken);
-        var anchor = DateOnly.FromDateTime(latest ?? DateTime.UtcNow);
-        var month = new DateOnly(anchor.Year, anchor.Month, 1);
-        return new SpendingScope(month, month.AddDays(DateTime.DaysInMonth(month.Year, month.Month) - 1), account);
+        var selection = db.Transactions.AsNoTracking().Where(t => t.UserId == userId)
+            .ForSelection(filter.Account, filter.ImportId);
+        var period = filter.Period ?? (filter.From == null ? "month" : "custom");
+        var (from, to) = await selection.ResolveDatesAsync(filter, period, cancellationToken);
+        return new SpendingScope(from, to, filter.Account, filter.ImportId, period);
     }
 
     public async Task<SpendingOverview> GetOverviewAsync(
         string userId, SpendingScope scope, CancellationToken cancellationToken)
     {
-        var accounts = await db.Transactions.Where(t => t.UserId == userId && t.Account != "")
-            .Select(t => t.Account).Distinct().OrderBy(account => account).ToArrayAsync(cancellationToken);
+        var options = await db.Transactions.AsNoTracking().Where(t => t.UserId == userId)
+            .GetFilterOptionsAsync(cancellationToken);
 
         var rows = await GetScopedAmounts(userId, scope)
             .GroupBy(row => new { Day = row.Transaction.Date.Date, Category = row.Transaction.Category })
@@ -67,28 +55,42 @@ public sealed class SpendingAnalytics(BudgetTrackerContext db)
 
         var days = rows.GroupBy(row => DateOnly.FromDateTime(row.Day))
             .ToDictionary(group => group.Key, group => group.Sum(row => row.Spending));
+        var periods = BuildPeriods(scope, days);
+
+        return new SpendingOverview(scope, options.Accounts, rows.Sum(row => row.Count), income, spending,
+            income - spending, categories, periods, options.Imports);
+    }
+
+    private static SpendingPeriod[] BuildPeriods(SpendingScope scope, Dictionary<DateOnly, decimal> days)
+    {
+        var duration = scope.To.DayNumber - scope.From.DayNumber;
+        var byYear = duration > 1095;
+        var byMonth = !byYear && (scope.Period == "year" || duration > 119);
+        var weeklySize = duration < 14 ? 1 : 7;
         var periods = new List<SpendingPeriod>();
-        var bucketSize = scope.To.DayNumber - scope.From.DayNumber < 14 ? 1 : 7;
-        for (var day = scope.From.DayNumber; day <= scope.To.DayNumber; day += bucketSize)
+        var start = scope.From;
+
+        while (start <= scope.To)
         {
-            var last = Math.Min(day + bucketSize - 1, scope.To.DayNumber);
-            var amount = Enumerable.Range(day, last - day + 1)
-                .Sum(number => days.GetValueOrDefault(DateOnly.FromDayNumber(number)));
-            periods.Add(new SpendingPeriod(DateOnly.FromDayNumber(day), DateOnly.FromDayNumber(last), amount));
+            var endDay = byYear ? new DateOnly(start.Year, 12, 31).DayNumber
+                : byMonth ? new DateOnly(start.Year, start.Month, DateTime.DaysInMonth(start.Year, start.Month)).DayNumber
+                : start.DayNumber + weeklySize - 1;
+            endDay = Math.Min(endDay, scope.To.DayNumber);
+            var amount = Enumerable.Range(start.DayNumber, endDay - start.DayNumber + 1)
+                .Sum(day => days.GetValueOrDefault(DateOnly.FromDayNumber(day)));
+            periods.Add(new SpendingPeriod(start, DateOnly.FromDayNumber(endDay), amount));
+            if (endDay == scope.To.DayNumber)
+                break;
+            start = DateOnly.FromDayNumber(endDay + 1);
         }
 
-        return new SpendingOverview(scope, accounts, rows.Sum(row => row.Count), income, spending,
-            income - spending, categories, periods.ToArray());
+        return periods.ToArray();
     }
 
     private IQueryable<TransactionWithCashFlow> GetScopedAmounts(string userId, SpendingScope scope)
     {
-        var start = scope.From.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var end = scope.To.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var ledger = db.Transactions.AsNoTracking().Where(t => t.UserId == userId);
-        var scoped = ledger.Where(t => t.Date >= start && t.Date < end &&
-            (scope.Account == null || t.Account == scope.Account));
-        return scoped.WithCashFlow(ledger);
+        return ledger.ForSelection(scope.Account, scope.ImportId).Between(scope.From, scope.To).WithCashFlow(ledger);
     }
 
     public async Task<SpendingDetails> GetDetailsAsync(

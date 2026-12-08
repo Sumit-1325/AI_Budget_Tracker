@@ -3,6 +3,8 @@ import { formatCurrency } from '../../../shared/utils/formatters';
 import { analyticsApi } from '../api';
 import type { SpendingCategory, SpendingDetails, SpendingOverview, SpendingScope } from '../types';
 
+const fullDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' });
+
 function shortDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value));
 }
@@ -16,36 +18,39 @@ export function SpendingCharts({ overview }: { overview: SpendingOverview }) {
     return <p className="rounded-xl border border-gray-200 bg-white p-5 text-gray-600">No expenses in this period.</p>;
   }
 
+  const spansYears = scope.from.slice(0, 4) !== scope.to.slice(0, 4);
   const maxPeriod = Math.max(...periods.map(period => period.spending));
   const amountScale = Math.pow(10, Math.floor(Math.log10(maxPeriod)));
   const axisMax = Math.ceil(maxPeriod / amountScale) * amountScale;
   const shownCategories = showAll ? categories : categories.slice(0, 8);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid min-w-0 gap-5">
       <section className="min-w-0 rounded-xl border border-gray-200 bg-white p-5" aria-labelledby="trend-title">
         <h2 id="trend-title" className="text-lg font-semibold text-gray-900">Spending over time</h2>
-        <div className="mt-5 flex gap-3" aria-hidden="true">
-          <div className="flex h-40 shrink-0 flex-col justify-between text-xs tabular-nums text-gray-600">
+        <div className="mt-5 flex gap-3">
+          <div className="flex h-40 shrink-0 flex-col justify-between text-xs tabular-nums text-gray-600" aria-hidden="true">
             <span>{formatCurrency(axisMax)}</span><span>{formatCurrency(axisMax / 2)}</span><span>{formatCurrency(0)}</span>
           </div>
-          <div className="min-w-0 flex-1 overflow-x-auto">
-            <div style={{ minWidth: periods.length * 13 }}>
-              <div className="relative h-40 border-y border-gray-200">
+          <div className="min-w-0 flex-1 overflow-x-auto pb-2" tabIndex={0} aria-label="Spending bars and start dates">
+            <div className="relative" style={{ minWidth: periods.length * (spansYears ? 84 : 64) }}>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-40 border-y border-gray-200">
                 <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-gray-200" />
-                <div className="relative flex h-full items-end gap-1">
-                  {periods.map(period => (
-                    <div key={period.from} className="flex h-full flex-1 items-end"
-                      title={`${period.from} to ${period.to} · ${formatCurrency(period.spending)}`}>
-                      <div className="w-full rounded-t bg-blue-600" style={{
+              </div>
+              <div className="relative grid" style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0, 1fr))` }}>
+                {periods.map(period => (
+                  <div key={period.from} className="min-w-0 text-center"
+                    title={`${fullDate.format(new Date(period.from))} to ${fullDate.format(new Date(period.to))} · ${formatCurrency(period.spending)}`}>
+                    <div className="flex h-40 items-end justify-center px-2" aria-hidden="true">
+                      <div className="w-full max-w-9 rounded-t bg-blue-600" style={{
                         height: `${(period.spending / axisMax) * 100}%`, minHeight: period.spending > 0 ? 2 : 0,
                       }} />
                     </div>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-2 flex justify-between text-xs text-gray-600">
-                <span>{shortDate(scope.from)}</span><span>{shortDate(scope.to)}</span>
+                    <time dateTime={period.from} className="mt-2 block whitespace-nowrap text-xs text-gray-600">
+                      {spansYears ? fullDate.format(new Date(period.from)) : shortDate(period.from)}
+                    </time>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -57,7 +62,7 @@ export function SpendingCharts({ overview }: { overview: SpendingOverview }) {
             <tbody>
               {periods.map(period => (
                 <tr key={period.from} className="border-b border-gray-100">
-                  <td className="py-1">{shortDate(period.from)}{period.from !== period.to && ` – ${shortDate(period.to)}`}</td>
+                  <td className="py-1">{fullDate.format(new Date(period.from))}{period.from !== period.to && ` – ${fullDate.format(new Date(period.to))}`}</td>
                   <td className="py-1 text-right">{formatCurrency(period.spending)}</td>
                 </tr>
               ))}

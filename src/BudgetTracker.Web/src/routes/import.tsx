@@ -1,74 +1,84 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { transactionsApi } from '../features/transactions/api';
 import FileUpload from '../features/transactions/components/FileUpload';
+import { transactionFilterParams, uploadLabel } from '../features/transactions/filters';
+import type { UploadedFile } from '../features/transactions/types';
 import Header from '../shared/components/layout/Header';
 
 const samples = [
-  { name: 'Sample CSV', file: 'transactions.csv', description: 'Ready to upload' },
-  { name: 'Sample savings CSV', file: 'savings.csv', description: 'Upload to a savings account' },
-  { name: 'Excel template', file: 'transactions.xlsx', description: 'Edit in Excel, then save as CSV' },
-  { name: 'Sample statement image', file: 'bank-statement.png', description: 'PNG, ready to upload' },
-  { name: 'Sample statement photo', file: 'bank-statement.jpg', description: 'JPG, ready to upload' },
-  { name: 'Sample JPEG file', file: 'bank-statement.jpeg', description: 'JPEG, ready to upload' },
+  { name: 'Transactions CSV', file: 'transactions.csv' },
+  { name: 'Savings CSV', file: 'savings.csv' },
+  { name: 'Excel template', file: 'transactions.xlsx' },
+  { name: 'PNG sample', file: 'bank-statement.png' },
+  { name: 'JPG sample', file: 'bank-statement.jpg' },
+  { name: 'JPEG sample', file: 'bank-statement.jpeg' },
 ];
 
 export default function Import() {
+  const [uploads, setUploads] = useState<UploadedFile[] | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    transactionsApi.getFilters(controller.signal).then(options => {
+      setUploads(options.imports);
+      setError(false);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => controller.abort();
+  }, [refresh]);
+
   return (
     <div className="space-y-5 px-4 py-6 sm:px-0">
-      <Header title="Import transactions" subtitle="Add money coming in and money going out." />
+      <Header title="Import transactions" subtitle="Upload a statement to add transactions to an account." />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,23rem)]">
+        <section className="min-w-0 rounded-xl border border-gray-200 bg-white p-4 sm:p-5" aria-label="Upload a transaction file">
+          <FileUpload onUploaded={() => setRefresh(value => value + 1)} />
+        </section>
 
-      <section className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6" aria-labelledby="import-help">
-        <h2 id="import-help" className="text-lg font-semibold text-gray-900">Get your file ready</h2>
-        <div className="mt-4 grid gap-5 lg:grid-cols-2">
-          <div className="space-y-3 text-sm leading-relaxed text-gray-700">
-            <p>
-              <strong>Bank export or spreadsheet:</strong> Upload a CSV. If you’re starting in Excel,
-              download the template and choose <strong>Save As → CSV UTF-8 (.csv)</strong> before uploading.
-            </p>
-            <p>
-              <strong>Photo or screenshot:</strong> Upload a clear PNG, JPG, or JPEG showing the dates,
-              descriptions, and amounts. Each file can be up to 10 MB. Photos are read with AI, so use a CSV if a photo is hard to read.
-            </p>
-            <p>
-              Choose the account the transactions belong to, such as <strong>Checking</strong> or <strong>Savings</strong>.
-              Upload one account per file.
-            </p>
-          </div>
-          <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="w-full whitespace-nowrap text-left text-sm">
-              <caption className="px-3 py-2 text-left font-semibold text-gray-800">Example CSV rows</caption>
-              <thead className="border-y border-gray-200 bg-gray-50 text-gray-700">
-                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Description</th>
-                  <th className="px-3 py-2 text-right">Amount</th><th className="px-3 py-2">Category</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-700">
-                <tr><td className="px-3 py-2">2026-11-01</td><td className="px-3 py-2">Salary</td>
-                  <td className="px-3 py-2 text-right tabular-nums">2500.00</td><td className="px-3 py-2">Income</td></tr>
-                <tr><td className="px-3 py-2">2026-11-03</td><td className="px-3 py-2">Groceries</td>
-                  <td className="px-3 py-2 text-right tabular-nums">-48.50</td><td className="px-3 py-2">Groceries</td></tr>
-                <tr><td className="px-3 py-2">2026-11-05</td><td className="px-3 py-2">Move money to savings</td>
-                  <td className="px-3 py-2 text-right tabular-nums">-150.00</td><td className="px-3 py-2">Savings</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <p className="mt-4 text-sm leading-relaxed text-gray-700">
-          Use one row per transaction with <strong>Date</strong>, <strong>Description</strong>, and <strong>Amount</strong>.
-          Category is optional. In a mixed statement, positive amounts are money in and negative amounts are money out.
-          A move to savings is money out of your checking account. Files containing only positive amounts are treated as expense lists.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {samples.map(sample => (
-            <a key={sample.file} href={`${import.meta.env.BASE_URL}samples/${sample.file}`} download
-              className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm hover:border-blue-300">
-              <span className="block font-semibold text-blue-900">{sample.name}</span>
-              <span className="text-xs text-blue-800">{sample.description}</span>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6" aria-label="Upload a transaction file">
-        <FileUpload />
-      </section>
+        <aside className="min-w-0 space-y-4">
+          <details className="rounded-xl border border-gray-200 bg-white p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-gray-900">File formats and downloadable samples</summary>
+            <div className="mt-3 space-y-3 text-sm leading-relaxed text-gray-700">
+              <p>Upload CSV, PNG, JPG, or JPEG up to 10 MB. Save an Excel file as CSV UTF-8 first.</p>
+              <p>For CSV, use Date, Description, and Amount. Category is optional. In a mixed file, use positive amounts for money in and negative amounts for money out. All-positive files are treated as expenses.</p>
+              <ul className="grid grid-cols-2 gap-2">
+                {samples.map(sample => (
+                  <li key={sample.file}>
+                    <a href={`${import.meta.env.BASE_URL}samples/${sample.file}`} download
+                      className="text-sm font-medium text-blue-800 underline underline-offset-2">{sample.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+          <section className="rounded-xl border border-gray-200 bg-white p-4" aria-labelledby="recent-uploads">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="recent-uploads" className="text-sm font-semibold text-gray-900">Recent uploads</h2>
+              <Link className="text-sm font-medium text-blue-800 hover:underline" to="/transactions">View all combined</Link>
+            </div>
+            {error ? (
+              <p className="mt-2 text-sm text-gray-600">Couldn’t load uploads.{' '}
+                <button type="button" onClick={() => setRefresh(value => value + 1)} className="font-medium text-blue-800 underline">Retry</button>
+              </p>
+            ) : uploads == null ? <p className="mt-2 text-sm text-gray-600">Loading uploads…</p>
+              : uploads.length === 0 ? <p className="mt-2 text-sm text-gray-600">Your uploaded statements will appear here.</p>
+                : <ul className="mt-2 divide-y divide-gray-100">
+                    {uploads.slice(0, 5).map(upload => (
+                      <li key={upload.id}>
+                        <Link to={`/transactions?${transactionFilterParams({ importId: upload.id })}`}
+                          className="block break-words py-2 text-sm text-blue-800 hover:underline">
+                          {uploadLabel(upload)}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>}
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

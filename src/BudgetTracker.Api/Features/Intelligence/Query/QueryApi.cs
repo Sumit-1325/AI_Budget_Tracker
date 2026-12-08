@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using BudgetTracker.Api.Auth;
-using BudgetTracker.Api.Features.Analytics;
+using BudgetTracker.Api.Features.Transactions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BudgetTracker.Api.Features.Intelligence.Query;
@@ -24,9 +24,9 @@ public static class QueryApi
                 return Results.Unauthorized();
             }
 
-            if (!SpendingScope.IsValid(request.From, request.To))
+            if (!request.ToFilter().IsValid())
             {
-                return Results.BadRequest("Select a valid date range of up to 366 days.");
+                return Results.BadRequest(TransactionFilters.InvalidPeriod);
             }
 
             var response = await queryService.ProcessQueryAsync(request, userId, cancellationToken);

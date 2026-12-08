@@ -1,9 +1,8 @@
-import type { Transaction } from '../transactions/types';
+import type { Transaction, TransactionFilter, UploadedFile } from '../transactions/types';
 
-export interface SpendingScope {
+export interface SpendingScope extends TransactionFilter {
   from: string;
   to: string;
-  account?: string | null;
 }
 
 export interface SpendingCategory {
@@ -21,6 +20,7 @@ export interface SpendingPeriod {
 export interface SpendingOverview {
   scope: SpendingScope;
   accounts: string[];
+  imports: UploadedFile[];
   transactionCount: number;
   income: number;
   spending: number;

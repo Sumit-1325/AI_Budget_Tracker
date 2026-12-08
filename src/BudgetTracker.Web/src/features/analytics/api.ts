@@ -1,8 +1,9 @@
 import apiClient from '../../api/client';
+import type { TransactionFilter } from '../transactions/types';
 import type { BudgetInsights, SpendingDetails, SpendingOverview, SpendingScope } from './types';
 
 export const analyticsApi = {
-  async getOverview(scope: SpendingScope | undefined, signal: AbortSignal) {
+  async getOverview(scope: TransactionFilter | undefined, signal: AbortSignal) {
     const response = await apiClient.get<SpendingOverview>('/analytics/overview', { params: scope, signal });
     return response.data;
   },
@@ -14,7 +15,7 @@ export const analyticsApi = {
     return response.data;
   },
 
-  async getInsights(scope: SpendingScope | undefined, signal: AbortSignal) {
+  async getInsights(scope: TransactionFilter | undefined, signal: AbortSignal) {
     const response = await apiClient.get<BudgetInsights>('/insights', { params: scope, signal });
     return response.data;
   },
