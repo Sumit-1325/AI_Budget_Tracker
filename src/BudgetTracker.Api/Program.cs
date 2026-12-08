@@ -184,6 +184,7 @@ builder.Services.AddScoped<ISemanticSearchService, SemanticSearchService>();
 builder.Services.AddScoped<IQueryAssistantService, QueryAssistantService>();
 
 // Register analytics services
+builder.Services.AddScoped<SpendingAnalytics>();
 builder.Services.AddScoped<IInsightsService, AzureAiInsightsService>();
 
 // Register recommendation services

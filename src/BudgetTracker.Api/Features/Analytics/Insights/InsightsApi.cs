@@ -7,19 +7,17 @@ public static class InsightsApi
 {
     public static IEndpointRouteBuilder MapInsightsEndpoints(this IEndpointRouteBuilder routes)
     {
-        routes.MapGet("/insights",
-                async (IInsightsService insightsService, ClaimsPrincipal claimsPrincipal) =>
-                {
-                    var userId = claimsPrincipal.GetUserId();
-                    var insights = await insightsService.GenerateInsightsAsync(userId);
-                    return Results.Ok(insights);
-                })
-            .RequireAuthorization()
-            .WithName("GetInsights")
-            .WithSummary("Get budget analytics")
-            .WithDescription("Analyzes spending patterns and provides budget breakdown with health assessment")
-            .Produces<BudgetInsights>();
+        routes.MapGet("/insights", async (
+            DateOnly? from, DateOnly? to, string? account, SpendingAnalytics analytics,
+            IInsightsService insightsService, ClaimsPrincipal principal, CancellationToken cancellationToken) =>
+        {
+            if (!SpendingScope.IsValid(from, to))
+                return Results.BadRequest("Select a valid date range of up to 366 days.");
 
+            var userId = principal.GetUserId();
+            var scope = await analytics.ResolveScopeAsync(userId, from, to, account, cancellationToken);
+            return Results.Ok(await insightsService.GenerateInsightsAsync(userId, scope, cancellationToken));
+        }).RequireAuthorization().WithName("GetInsights");
         return routes;
     }
 }

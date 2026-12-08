@@ -1,160 +1,107 @@
-import { useState } from 'react';
-import { useToast } from '../../../shared/contexts/ToastContext';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { formatCurrency } from '../../../shared/utils/formatters';
+import type { SpendingScope } from '../../analytics/types';
 import { intelligenceApi, type QueryResponse } from '../api';
-import Card from '../../../shared/components/Card';
-import { LoadingSpinner } from '../../../shared/components/LoadingSpinner';
-import { formatCurrency, formatDate } from '../../../shared/utils/formatters';
 
-const MessageIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-message-circle">
-    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-  </svg>
-);
+const defaultSuggestions = ['What is my total spending?', 'Which category did I spend the most on?'];
 
-const SendIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-send">
-    <path d="m22 2-7 20-4-9-9-4Z" />
-    <path d="M22 2 11 13" />
-  </svg>
-);
-
-interface QueryAssistantProps {
-  className?: string;
-}
-
-export default function QueryAssistant({ className = "" }: QueryAssistantProps) {
+export default function QueryAssistant({ scope, category }: { scope?: SpendingScope; category?: string | null }) {
   const [query, setQuery] = useState('');
   const [response, setResponse] = useState<QueryResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const { showError } = useToast();
+  const [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const suggestedQueries = category
+    ? [...defaultSuggestions, `How much did I spend on ${category}?`]
+    : defaultSuggestions;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim() || isLoading) return;
+  useEffect(() => () => request.current?.abort(), []);
 
-    setIsLoading(true);
+  async function ask(question: string) {
+    if (!question.trim()) return;
+
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setQuery(question);
+    setResponse(null);
+    setLoading(true);
     try {
-      const result = await intelligenceApi.askQuery(query.trim());
-      setResponse(result);
-    } catch (error) {
-      console.error('Query failed:', error);
-      showError('Failed to process your query. Please try again.');
+      setResponse(await intelligenceApi.askQuery(question.trim(), scope, controller.signal));
+    } catch {
+      if (!controller.signal.aborted) {
+        setResponse({ status: 'unavailable', answer: 'I couldn’t process your question right now. Please try again.' });
+      }
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }
 
-  const suggestedQueries = [
-    "Which category do I spend the most on?",
-    "Show my total spending breakdown by category",
-    "How much have I spent on Food and Groceries?",
-    "Find my Transport and travel expenses",
-    "What Utilities or bill payments do I have?",
-    "Show my recent Shopping transactions"
-  ];
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void ask(query);
+  }
 
   return (
-    <Card className={`p-6 ${className}`}>
-      <div className="flex items-center gap-3 mb-4">
-        <div className="p-2 bg-indigo-100 rounded-lg">
-          <MessageIcon />
-        </div>
-        <div>
-          <h3 className="font-semibold text-gray-900">Ask about your finances</h3>
-          <p className="text-sm text-gray-600">Ask me anything about your spending and transactions</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="mb-4">
-        <div className="flex gap-2">
-          <div className="flex-1 relative">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={isLoading ? "Processing your question..." : "Ask a question about your finances..."}
-              className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                isLoading
-                  ? 'border-indigo-300 bg-indigo-50 placeholder:text-indigo-400'
-                  : 'border-gray-300 placeholder:text-gray-500'
-              }`}
-              disabled={isLoading}
-            />
-            {isLoading && (
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                <LoadingSpinner size="sm" />
-              </div>
-            )}
-          </div>
-          <button
-            type="submit"
-            disabled={!query.trim() || isLoading}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 min-w-[80px] justify-center"
-          >
-            {isLoading ? <LoadingSpinner size="sm" /> : (
-              <>
-                <SendIcon />
-                Ask
-              </>
-            )}
-          </button>
-        </div>
+    <section className="min-w-0 rounded-xl border border-gray-200 bg-white p-5" aria-labelledby="assistant-title">
+      <h2 id="assistant-title" className="text-lg font-semibold text-gray-900">Ask about your spending</h2>
+      <p className="mt-1 text-sm text-gray-600">
+        {scope ? `${scope.from} to ${scope.to} · ${scope.account || 'All accounts'}` : 'Latest available month · All accounts'}
+      </p>
+      <form className="mt-4 flex flex-wrap gap-2" onSubmit={submit}>
+        <label className="sr-only" htmlFor="assistant-question">Spending question</label>
+        <input id="assistant-question" value={query} onChange={event => setQuery(event.target.value)} maxLength={500}
+          placeholder="How much did I spend on groceries?"
+          className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+        <button type="submit" disabled={loading || !query.trim()}
+          className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+          Ask
+        </button>
       </form>
-
-      {!response && !isLoading && (
-        <div className="space-y-2">
-          <p className="text-sm text-gray-600 mb-2">Try asking:</p>
-          <div className="flex flex-wrap gap-2">
-            {suggestedQueries.map((suggestion, index) => (
-              <button
-                key={index}
-                onClick={() => setQuery(suggestion)}
-                className="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-full hover:bg-gray-200 transition-colors"
-              >
-                {suggestion}
-              </button>
-            ))}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={loading} onClick={() => void ask('Summarize my spending')}
+          className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-900 disabled:opacity-60">
+          Ask for a summary
+        </button>
+        {suggestedQueries.map(question => (
+          <button key={question} type="button" disabled={loading} onClick={() => void ask(question)}
+            className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-900 disabled:opacity-60">
+            {question}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 text-sm text-gray-700" aria-live="polite" aria-busy={loading}>
+        {loading && <p>Looking up your transactions…</p>}
+        {response && (
+          <div className="rounded-lg bg-gray-50 p-3">
+            <p className="whitespace-pre-line break-words">{response.answer}</p>
+            {response.notice && <p className="mt-2 text-amber-800">{response.notice}</p>}
+            {response.amount != null && <p className="mt-1 text-lg font-semibold tabular-nums">{formatCurrency(response.amount)}</p>}
+            {!!response.categories?.length && response.categories.length > 1 && (
+              <ul className="mt-2 max-h-52 divide-y divide-gray-200 overflow-auto">
+                {response.categories.map(category => (
+                  <li key={category.name ?? ''} className="flex justify-between gap-3 py-1">
+                    <span className="break-words">{category.name ?? 'Uncategorized'}</span>
+                    <span className="shrink-0 tabular-nums">{formatCurrency(category.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!!response.transactions?.length && (
+              <ul className="mt-2 divide-y divide-gray-200">
+                {response.transactions.map(transaction => (
+                  <li key={transaction.id} className="flex justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <p className="break-words">{transaction.description}</p>
+                      <p className="text-xs">{transaction.date.slice(0, 10)} · {transaction.account}</p>
+                    </div>
+                    <span className="shrink-0 tabular-nums">{formatCurrency(Math.abs(transaction.amount))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
-      )}
-
-      {response && (
-        <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-          <p className="text-sm text-gray-900 mb-3">{response.answer}</p>
-
-          {response.transactions && response.transactions.length > 0 && (
-            <div className="mt-3 space-y-2">
-              {response.transactions.slice(0, 3).map((transaction) => (
-                <div key={transaction.id} className="p-3 bg-white rounded-md border">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{transaction.description}</p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        {formatDate(transaction.date)} • {transaction.account}
-                      </p>
-                      {transaction.category && (
-                        <span className="inline-block mt-1 px-2 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">
-                          {transaction.category}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <p className={`font-medium text-sm ${transaction.amount < 0 ? 'text-red-600' : 'text-green-600'}`}>
-                        {transaction.amount < 0 ? '-' : '+'}{formatCurrency(Math.abs(transaction.amount))}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-              {response.transactions.length > 3 && (
-                <p className="text-xs text-gray-500 text-center">
-                  ... and {response.transactions.length - 3} more transactions
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </Card>
+        )}
+      </div>
+    </section>
   );
 }

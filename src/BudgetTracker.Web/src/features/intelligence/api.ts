@@ -1,25 +1,20 @@
 import api from '../../api/client';
+import type { Transaction } from '../transactions/types';
+import type { SpendingCategory, SpendingScope } from '../analytics/types';
 
-export interface QueryRequest {
+export interface QueryRequest extends Partial<SpendingScope> {
   query: string;
 }
 
-export interface TransactionDto {
-  id: string;
-  date: string;
-  description: string;
-  amount: number;
-  balance?: number;
-  category?: string;
-  labels?: string;
-  importedAt: string;
-  account: string;
-}
+export type TransactionDto = Transaction;
 
 export interface QueryResponse {
+  status: 'answered' | 'no_data' | 'clarification' | 'unsupported' | 'unavailable';
+  categories?: SpendingCategory[] | null;
   answer: string;
-  amount?: number;
-  transactions?: TransactionDto[];
+  notice?: string | null;
+  amount?: number | null;
+  transactions?: TransactionDto[] | null;
 }
 
 export interface ProactiveRecommendation {
@@ -33,8 +28,8 @@ export interface ProactiveRecommendation {
 }
 
 export const intelligenceApi = {
-  askQuery: async (query: string): Promise<QueryResponse> => {
-    const response = await api.post<QueryResponse>('/query/ask', { query });
+  askQuery: async (query: string, scope: SpendingScope | undefined, signal: AbortSignal): Promise<QueryResponse> => {
+    const response = await api.post<QueryResponse>('/query/ask', { query, ...scope } satisfies QueryRequest, { signal });
     return response.data;
   },
 

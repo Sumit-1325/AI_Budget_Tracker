@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BudgetTracker.Api.Auth;
+using BudgetTracker.Api.Features.Analytics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BudgetTracker.Api.Features.Intelligence.Query;
@@ -15,7 +16,7 @@ public static class QueryApi
         queryGroup.MapPost("/ask", async (
             [FromBody] QueryRequest request,
             IQueryAssistantService queryService,
-            ClaimsPrincipal claimsPrincipal) =>
+            ClaimsPrincipal claimsPrincipal, CancellationToken cancellationToken) =>
         {
             var userId = claimsPrincipal.GetUserId();
             if (string.IsNullOrWhiteSpace(userId))
@@ -23,12 +24,17 @@ public static class QueryApi
                 return Results.Unauthorized();
             }
 
-            var response = await queryService.ProcessQueryAsync(request.Query, userId);
+            if (!SpendingScope.IsValid(request.From, request.To))
+            {
+                return Results.BadRequest("Select a valid date range of up to 366 days.");
+            }
+
+            var response = await queryService.ProcessQueryAsync(request, userId, cancellationToken);
             return Results.Ok(response);
         })
         .WithName("AskQuery")
         .WithSummary("Ask a natural language question about your finances")
-        .WithDescription("Process natural language queries like 'What was my biggest expense last week?' or 'How much did I spend on groceries this month?'")
+        .WithDescription("Look up spending by category or merchant in the selected date range and account.")
         .Produces<QueryResponse>()
         .ProducesProblem(400)
         .ProducesProblem(401);

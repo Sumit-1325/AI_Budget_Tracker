@@ -1,20 +1,19 @@
+using BudgetTracker.Api.Features.Analytics;
 using BudgetTracker.Api.Features.Transactions;
 
 namespace BudgetTracker.Api.Features.Intelligence.Query;
 
 public interface IQueryAssistantService
 {
-    Task<QueryResponse> ProcessQueryAsync(string query, string userId);
+    Task<QueryResponse> ProcessQueryAsync(QueryRequest request, string userId, CancellationToken cancellationToken);
 }
 
-public class QueryRequest
-{
-    public string Query { get; set; } = string.Empty;
-}
+public sealed record QueryRequest(string Query, DateOnly? From, DateOnly? To, string? Account);
 
-public class QueryResponse
-{
-    public string Answer { get; set; } = string.Empty;
-    public decimal? Amount { get; set; }
-    public List<TransactionDto>? Transactions { get; set; }
-}
+public sealed record QueryResponse(
+    string Status,
+    string Answer,
+    decimal? Amount = null,
+    TransactionDto[]? Transactions = null,
+    SpendingCategory[]? Categories = null,
+    string? Notice = null);
